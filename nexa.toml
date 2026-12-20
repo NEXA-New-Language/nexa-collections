@@ -1,0 +1,18 @@
+[project]
+name = "collections"
+version = "0.1.0"
+description = "Stack, queue, and set for NEXA (Int and String), built on plain arrays."
+authors = []
+
+[language]
+version = "1.1"
+
+[build]
+entry = "src/main.nexa"
+target = "native"
+optimization = "release"
+output = "build"
+
+[dependencies]
+
+[dev-dependencies]

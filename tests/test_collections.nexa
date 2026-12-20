@@ -1,0 +1,90 @@
+// Tests for the collections package. Run with: nexa test
+import "../src/main.nexa"
+
+assert(coll_self_check())
+
+// Stack LIFO order; operations return new stacks, inputs unchanged
+var s = stack_new()
+assert(len(s) == 0)
+s = stack_push(s, 10)
+s = stack_push(s, 20)
+var before = s
+s = stack_push(s, 30)
+assert(len(before) == 2)
+assert(len(s) == 3)
+assert(stack_peek(s) == 30)
+s = stack_pop(s)
+assert(stack_peek(s) == 20)
+s = stack_pop(s)
+s = stack_push(s, 99)
+assert(stack_peek(s) == 99)
+s = stack_pop(s)
+assert(stack_peek(s) == 10)
+s = stack_pop(s)
+assert(len(s) == 0)
+
+// String stack
+var ss = stack_new_string()
+ss = stack_push_string(ss, "first")
+ss = stack_push_string(ss, "second")
+assert(stack_peek_string(ss) == "second")
+ss = stack_pop_string(ss)
+assert(stack_peek_string(ss) == "first")
+
+// Queue FIFO order
+var q = queue_new()
+q = queue_enqueue(q, 1)
+q = queue_enqueue(q, 2)
+q = queue_enqueue(q, 3)
+assert(queue_peek(q) == 1)
+q = queue_dequeue(q)
+q = queue_enqueue(q, 4)
+assert(queue_peek(q) == 2)
+q = queue_dequeue(q)
+assert(queue_peek(q) == 3)
+q = queue_dequeue(q)
+assert(queue_peek(q) == 4)
+q = queue_dequeue(q)
+assert(len(q) == 0)
+
+// String queue
+var qs = queue_new_string()
+qs = queue_enqueue_string(qs, "a")
+qs = queue_enqueue_string(qs, "b")
+assert(queue_peek_string(qs) == "a")
+qs = queue_dequeue_string(qs)
+assert(queue_peek_string(qs) == "b")
+qs = queue_dequeue_string(qs)
+assert(len(qs) == 0)
+
+// Set: uniqueness, membership, removal, insertion order
+var set1 = set_new()
+set1 = set_add(set1, 3)
+set1 = set_add(set1, 1)
+set1 = set_add(set1, 3)
+set1 = set_add(set1, 2)
+assert(len(set1) == 3)
+assert(set_contains(set1, 1))
+assert(!set_contains(set1, 9))
+var arr = set_to_array(set1)
+assert(arr[0] == 3 and arr[1] == 1 and arr[2] == 2)
+arr[0] = 99
+assert(set_contains(set1, 3))
+set1 = set_remove(set1, 1)
+assert(!set_contains(set1, 1))
+set1 = set_remove(set1, 1)
+assert(len(set1) == 2)
+
+// String set
+var tags = set_new_string()
+tags = set_add_string(tags, "ui")
+tags = set_add_string(tags, "game")
+tags = set_add_string(tags, "ui")
+assert(len(tags) == 2)
+assert(set_contains_string(tags, "game"))
+tags = set_remove_string(tags, "ui")
+assert(!set_contains_string(tags, "ui"))
+var tag_arr = set_to_array_string(tags)
+assert(len(tag_arr) == 1 and tag_arr[0] == "game")
+
+print("all collections tests passed")

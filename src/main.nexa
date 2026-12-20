@@ -1,0 +1,457 @@
+// collections — stack, queue, and set for NEXA, in pure NEXA.
+//
+// Every public action is prefixed (stack_ / queue_ / set_) because
+// imported action names share one global namespace in NEXA. The
+// unsuffixed name works on Int elements; _string on String elements
+// (array overloads under one name do not resolve in NEXA today).
+//
+// IMPORTANT — operations return a NEW collection; reassign the result:
+//
+//     var s = stack_new()
+//     s = stack_push(s, 10)
+//     var top = stack_peek(s)
+//     s = stack_pop(s)
+//
+// Why not mutate in place? In NEXA, append/remove_at on an array
+// parameter do not propagate back to the caller's array (the array
+// grows copy-on-write inside the action), so a mutating push would
+// silently do nothing for the caller. Returning the new array is the
+// honest shape, like string operations. Forgetting the reassignment
+// is the one trap: `stack_push(s, 10)` alone changes nothing.
+//
+// Representation: each collection IS a plain array, so len(s) is the
+// size and s[i] reads elements. Nothing stops you from mutating the
+// array directly and breaking set invariants — this package is a
+// disciplined set of operations, not an encapsulated type. NEXA has
+// no classes or private fields to encapsulate with.
+//
+// Costs: every operation copies the array, so push/pop/enqueue/
+// dequeue/add/remove are O(n). Right for UI-sized data, wrong for
+// large data. There is no map / dictionary: without a hash of String
+// keys or pair types, an honest map would be two parallel arrays
+// with O(n) lookup — use a set plus your own parallel array today.
+//
+// The `pin_*` lines pin each array parameter's element type, which
+// NEXA infers from uses like assignment to a typed variable; without
+// a pin some actions do not type-check standalone. They have no
+// runtime effect beyond a length check.
+
+// --- Int stack (LIFO), represented as a plain [Int] array ---
+
+// New empty Int stack.
+action stack_new() {
+    var s = [0]
+    remove_at(s, 0)
+    return s
+}
+
+// New stack with v pushed on top. The input stack is unchanged:
+// reassign the result (s = stack_push(s, v)).
+action stack_push(s, v) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var out = coll_copy(s)
+    append(out, v + 0)
+    return out
+}
+
+// New stack without the top element. Read the value with
+// stack_peek first. Empty stack fails an assert.
+action stack_pop(s) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    assert(len(s) > 0)
+    var out = [0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(s) - 1 {
+        append(out, s[i] + 0)
+        i = i + 1
+    }
+    return out
+}
+
+// Top element. Empty stack fails an assert.
+action stack_peek(s) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    assert(len(s) > 0)
+    return s[len(s) - 1] + 0
+}
+
+// --- Int queue (FIFO), represented as a plain [Int] array ---
+
+// New empty Int queue.
+action queue_new() {
+    var q = [0]
+    remove_at(q, 0)
+    return q
+}
+
+// New queue with v added at the back. Reassign the result.
+action queue_enqueue(q, v) {
+    var pin_q = 0  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    var out = coll_copy(q)
+    append(out, v + 0)
+    return out
+}
+
+// New queue without the front element. Read the value with
+// queue_peek first. Empty queue fails an assert.
+action queue_dequeue(q) {
+    var pin_q = 0  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    assert(len(q) > 0)
+    var out = [0]
+    remove_at(out, 0)
+    var i = 1
+    while i < len(q) {
+        append(out, q[i] + 0)
+        i = i + 1
+    }
+    return out
+}
+
+// Front element. Empty queue fails an assert.
+action queue_peek(q) {
+    var pin_q = 0  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    assert(len(q) > 0)
+    return q[0] + 0
+}
+
+// --- Int set, represented as a plain [Int] array with no duplicates ---
+
+// New empty Int set.
+action set_new() {
+    var s = [0]
+    remove_at(s, 0)
+    return s
+}
+
+// True if v is in the set. O(n) linear search.
+action set_contains(s, v) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var needle = v + 0
+    var i = 0
+    while i < len(s) {
+        if s[i] + 0 == needle {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// New set with v added (unchanged copy if v was already present).
+// Reassign the result. O(n).
+action set_add(s, v) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var out = coll_copy(s)
+    if !set_contains(s, v + 0) {
+        append(out, v + 0)
+    }
+    return out
+}
+
+// New set with v removed (unchanged copy if v was absent).
+// Reassign the result. O(n).
+action set_remove(s, v) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var needle = v + 0
+    var out = [0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(s) {
+        if s[i] + 0 != needle {
+            append(out, s[i] + 0)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Independent copy of the set's elements, in insertion order.
+action set_to_array(s) {
+    var pin_s = 0  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    return coll_copy(s)
+}
+
+// Independent copy of a [Int] array. Helper for the operations above.
+action coll_copy(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        append(out, xs[i] + 0)
+        i = i + 1
+    }
+    return out
+}
+
+// --- String stack (LIFO), represented as a plain [String] array ---
+
+// New empty String stack.
+action stack_new_string() {
+    var s = [""]
+    remove_at(s, 0)
+    return s
+}
+
+// New stack with v pushed on top. The input stack is unchanged:
+// reassign the result (s = stack_push_string(s, v)).
+action stack_push_string(s, v) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var out = coll_copy_string(s)
+    append(out, v + "")
+    return out
+}
+
+// New stack without the top element. Read the value with
+// stack_peek_string first. Empty stack fails an assert.
+action stack_pop_string(s) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    assert(len(s) > 0)
+    var out = [""]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(s) - 1 {
+        append(out, s[i] + "")
+        i = i + 1
+    }
+    return out
+}
+
+// Top element. Empty stack fails an assert.
+action stack_peek_string(s) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    assert(len(s) > 0)
+    return s[len(s) - 1] + ""
+}
+
+// --- String queue (FIFO), represented as a plain [String] array ---
+
+// New empty String queue.
+action queue_new_string() {
+    var q = [""]
+    remove_at(q, 0)
+    return q
+}
+
+// New queue with v added at the back. Reassign the result.
+action queue_enqueue_string(q, v) {
+    var pin_q = ""  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    var out = coll_copy_string(q)
+    append(out, v + "")
+    return out
+}
+
+// New queue without the front element. Read the value with
+// queue_peek_string first. Empty queue fails an assert.
+action queue_dequeue_string(q) {
+    var pin_q = ""  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    assert(len(q) > 0)
+    var out = [""]
+    remove_at(out, 0)
+    var i = 1
+    while i < len(q) {
+        append(out, q[i] + "")
+        i = i + 1
+    }
+    return out
+}
+
+// Front element. Empty queue fails an assert.
+action queue_peek_string(q) {
+    var pin_q = ""  // element-type pin (see header)
+    if len(q) > 0 {
+        pin_q = q[0]
+    }
+    assert(len(q) > 0)
+    return q[0] + ""
+}
+
+// --- String set, represented as a plain [String] array with no duplicates ---
+
+// New empty String set.
+action set_new_string() {
+    var s = [""]
+    remove_at(s, 0)
+    return s
+}
+
+// True if v is in the set. O(n) linear search.
+action set_contains_string(s, v) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var needle = v + ""
+    var i = 0
+    while i < len(s) {
+        if s[i] + "" == needle {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// New set with v added (unchanged copy if v was already present).
+// Reassign the result. O(n).
+action set_add_string(s, v) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var out = coll_copy_string(s)
+    if !set_contains_string(s, v + "") {
+        append(out, v + "")
+    }
+    return out
+}
+
+// New set with v removed (unchanged copy if v was absent).
+// Reassign the result. O(n).
+action set_remove_string(s, v) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    var needle = v + ""
+    var out = [""]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(s) {
+        if s[i] + "" != needle {
+            append(out, s[i] + "")
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Independent copy of the set's elements, in insertion order.
+action set_to_array_string(s) {
+    var pin_s = ""  // element-type pin (see header)
+    if len(s) > 0 {
+        pin_s = s[0]
+    }
+    return coll_copy_string(s)
+}
+
+// Independent copy of a [String] array. Helper for the operations above.
+action coll_copy_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [""]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        append(out, xs[i] + "")
+        i = i + 1
+    }
+    return out
+}
+
+// Smoke-test the package and return true. The literal-typed variables
+// also pin each action's element type for standalone `nexa check`.
+action coll_self_check() {
+    var lit = [1]
+    lit = stack_push(lit, 2)
+    assert(stack_peek(lit) == 2)
+    lit = stack_pop(lit)
+    assert(stack_peek(lit) == 1)
+    lit = queue_enqueue(lit, 3)
+    assert(queue_peek(lit) == 1)
+    lit = queue_dequeue(lit)
+    assert(queue_peek(lit) == 3)
+    assert(set_contains(lit, 3))
+    lit = set_add(lit, 4)
+    assert(set_contains(lit, 4))
+    lit = set_remove(lit, 4)
+    assert(!set_contains(lit, 4))
+    assert(len(set_to_array(lit)) == 1)
+    assert(len(coll_copy(lit)) == 1)
+    var lit_s = ["a"]
+    lit_s = stack_push_string(lit_s, "b")
+    assert(stack_peek_string(lit_s) == "b")
+    lit_s = stack_pop_string(lit_s)
+    assert(stack_peek_string(lit_s) == "a")
+    lit_s = queue_enqueue_string(lit_s, "c")
+    assert(queue_peek_string(lit_s) == "a")
+    lit_s = queue_dequeue_string(lit_s)
+    assert(queue_peek_string(lit_s) == "c")
+    assert(set_contains_string(lit_s, "c"))
+    lit_s = set_add_string(lit_s, "d")
+    assert(set_contains_string(lit_s, "d"))
+    lit_s = set_remove_string(lit_s, "d")
+    assert(!set_contains_string(lit_s, "d"))
+    assert(len(set_to_array_string(lit_s)) == 1)
+    assert(len(coll_copy_string(lit_s)) == 1)
+    var s = stack_new()
+    s = stack_push(s, 1)
+    assert(stack_peek(s) == 1)
+    var ss = stack_new_string()
+    ss = stack_push_string(ss, "a")
+    assert(stack_peek_string(ss) == "a")
+    var q = queue_new()
+    q = queue_enqueue(q, 1)
+    assert(queue_peek(q) == 1)
+    var qs = queue_new_string()
+    qs = queue_enqueue_string(qs, "x")
+    assert(queue_peek_string(qs) == "x")
+    var set1 = set_new()
+    set1 = set_add(set1, 7)
+    assert(set_contains(set1, 7))
+    var set2 = set_new_string()
+    set2 = set_add_string(set2, "k")
+    assert(set_contains_string(set2, "k"))
+    return true
+}
